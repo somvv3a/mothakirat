@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'backend.dart';
 import 'theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Backend.init();
   await Notes.instance.load();
   runApp(const MothakiratApp());
 }
@@ -36,6 +38,14 @@ class Notes extends ChangeNotifier {
   final List<Note> items = [];
 
   Future<void> load() async {
+    final saved = await Backend.load('mothakirat');
+    if (saved != null) {
+      final list = (saved['notes'] as List?) ?? [];
+      items
+        ..clear()
+        ..addAll(list.map((e) => Note.fromJson(e as Map<String, dynamic>)));
+      if (items.isNotEmpty) return;
+    }
     final p = await SharedPreferences.getInstance();
     final raw = p.getString('notes_v1');
     if (raw != null && raw.isNotEmpty) {
@@ -57,8 +67,7 @@ class Notes extends ChangeNotifier {
   }
 
   Future<void> save() async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString('notes_v1', jsonEncode(items.map((e) => e.toJson()).toList()));
+    await Backend.save('mothakirat', {'notes': items.map((e) => e.toJson()).toList()});
   }
 
   Future<void> add(Note n) async {
@@ -77,9 +86,8 @@ class MothakiratApp extends StatelessWidget {
       title: 'مذكراتي',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(P.teal),
-      initialRoute: '/',
+      home: AuthGate(appName: 'مذكراتي', builder: (_) => const ListScreen()),
       routes: {
-        '/': (_) => const ListScreen(),
         '/edit': (_) => const EditScreen(),
       },
       builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
